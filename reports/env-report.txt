@@ -1,0 +1,40 @@
+Haoxiaobang environment report
+Generated at: 2026-06-26T19:30:54
+Project: D:\.Project\CodexProject\haoxiaobang\scripts\..
+
+== Node.js ==
+v24.16.0
+
+== npm ==
+11.13.0
+
+== Git ==
+git version 2.54.0.windows.1
+
+== MySQL ==
+mysql  Ver 8.0.46 for Win64 on x86_64 (MySQL Community Server - GPL)
+
+== Redis ==
+Not found, can be skipped in MVP phase
+
+== VS Code ==
+1.126.0
+7e7950df89d055b5a378379db9ee14290772148a
+x64
+
+== WeChat DevTools ==
+Found: cli.bat
+
+== Docker ==
+Docker version 29.5.3, build d1c06ef
+Docker Compose version v5.1.4
+ServerVersion=29.5.3 OSType=linux Architecture=x86_64
+
+== MySQL Port ==
+
+ComputerName RemotePort TcpTestSucceeded
+------------ ---------- ----------------
+127.0.0.1          3306             True
+
+
+

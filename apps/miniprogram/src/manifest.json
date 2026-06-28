@@ -1,0 +1,18 @@
+{
+  "name": "号小帮",
+  "appid": "__UNI__HAOXIAOBANG",
+  "description": "账号租赁撮合与客服流程管理小程序",
+  "versionName": "0.1.0",
+  "versionCode": "100",
+  "mp-weixin": {
+    "appid": "",
+    "setting": {
+      "urlCheck": false
+    },
+    "usingComponents": true
+  },
+  "uniStatistics": {
+    "enable": false
+  }
+}
+

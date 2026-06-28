@@ -1,0 +1,23 @@
+{
+  "name": "haoxiaobang-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "description": "号小帮账号租赁撮合小程序工作区",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "check:env": "powershell -ExecutionPolicy Bypass -File scripts/check-env.ps1",
+    "check:env:cmd": "scripts\\check-env.cmd",
+    "use:cn-mirrors": "scripts\\use-cn-mirrors.cmd",
+    "report:env": "scripts\\collect-env-report.cmd",
+    "setup:env": "scripts\\setup-local-env.cmd",
+    "dev:api": "npm --workspace apps/api run dev",
+    "dev:admin": "npm --workspace apps/admin run dev",
+    "dev:miniprogram": "npm --workspace apps/miniprogram run dev:mp-weixin"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.0"
+  }
+}

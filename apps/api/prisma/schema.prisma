@@ -1,0 +1,173 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  Owner  @map("owner")
+  Tenant @map("tenant")
+  Staff  @map("staff")
+  Admin  @map("admin")
+
+  @@map("user_role")
+}
+
+enum AccountListingStatus {
+  PendingReview       @map("pending_review")
+  PendingOwnerConfirm @map("pending_owner_confirm")
+  Listed              @map("listed")
+  Paused              @map("paused")
+  Removed             @map("removed")
+
+  @@map("account_listing_status")
+}
+
+enum OrderStatus {
+  PendingGroup          @map("pending_group")
+  GroupedPendingConfirm @map("grouped_pending_confirm")
+  PendingPayment        @map("pending_payment")
+  PaidPendingDelivery   @map("paid_pending_delivery")
+  Renting               @map("renting")
+  DepositPending        @map("deposit_pending")
+  OwnerPaymentPending   @map("owner_payment_pending")
+  Completed             @map("completed")
+  Aftersale             @map("aftersale")
+  Cancelled             @map("cancelled")
+  Frozen                @map("frozen")
+
+  @@map("order_status")
+}
+
+enum OrderGroupStatus {
+  NotCreated  @map("not_created")
+  WaitingJoin @map("waiting_join")
+  Joined      @map("joined")
+  Expired     @map("expired")
+
+  @@map("order_group_status")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  openId    String?  @unique @map("open_id")
+  role      UserRole
+  nickname  String?
+  phone     String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  listingsAsOwner AccountListing[] @relation("ListingOwner")
+  tenantOrders    RentalOrder[]    @relation("OrderTenant")
+  ownerOrders     RentalOrder[]    @relation("OrderOwner")
+  staffOrders     RentalOrder[]    @relation("OrderStaff")
+  operationLogs   OperationLog[]   @relation("OperationActor")
+
+  @@map("users")
+}
+
+model Game {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique
+  name      String   @unique
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  listings AccountListing[]
+
+  @@map("games")
+}
+
+model AccountListing {
+  id            Int                  @id @default(autoincrement())
+  ownerId       Int                  @map("owner_id")
+  gameId        Int                  @map("game_id")
+  title         String
+  description   String?              @db.Text
+  platform      String?
+  loginMethod   String?              @map("login_method")
+  status        AccountListingStatus @default(PendingReview)
+  rentPrice     Decimal              @default(0) @map("rent_price") @db.Decimal(10, 2)
+  depositAmount Decimal              @default(0) @map("deposit_amount") @db.Decimal(10, 2)
+  screenshots   Json?
+  staffRemark   String?              @map("staff_remark") @db.Text
+  createdAt     DateTime             @default(now()) @map("created_at")
+  updatedAt     DateTime             @updatedAt @map("updated_at")
+
+  owner  User          @relation("ListingOwner", fields: [ownerId], references: [id])
+  game   Game          @relation(fields: [gameId], references: [id])
+  orders RentalOrder[]
+
+  @@index([ownerId])
+  @@index([gameId])
+  @@index([status])
+  @@map("account_listings")
+}
+
+model RentalOrder {
+  id            Int         @id @default(autoincrement())
+  orderNo       String      @unique @map("order_no")
+  listingId     Int         @map("listing_id")
+  ownerId       Int         @map("owner_id")
+  tenantId      Int         @map("tenant_id")
+  staffId       Int?        @map("staff_id")
+  status        OrderStatus @default(PendingGroup)
+  rentAmount    Decimal     @default(0) @map("rent_amount") @db.Decimal(10, 2)
+  depositAmount Decimal     @default(0) @map("deposit_amount") @db.Decimal(10, 2)
+  ownerPayoutAmount Decimal @default(0) @map("owner_payout_amount") @db.Decimal(10, 2)
+  startsAt      DateTime?   @map("starts_at")
+  endsAt        DateTime?   @map("ends_at")
+  completedAt   DateTime?   @map("completed_at")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  listing AccountListing @relation(fields: [listingId], references: [id])
+  owner   User           @relation("OrderOwner", fields: [ownerId], references: [id])
+  tenant  User           @relation("OrderTenant", fields: [tenantId], references: [id])
+  staff   User?          @relation("OrderStaff", fields: [staffId], references: [id])
+  group   OrderGroup?
+
+  @@index([listingId])
+  @@index([ownerId])
+  @@index([tenantId])
+  @@index([staffId])
+  @@index([status])
+  @@map("rental_orders")
+}
+
+model OrderGroup {
+  id        Int              @id @default(autoincrement())
+  orderId   Int              @unique @map("order_id")
+  groupName String?          @map("group_name")
+  joinQrUrl String?          @map("join_qr_url")
+  joinLink  String?          @map("join_link")
+  status    OrderGroupStatus @default(NotCreated)
+  boundAt   DateTime?        @map("bound_at")
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  order RentalOrder @relation(fields: [orderId], references: [id])
+
+  @@index([status])
+  @@map("order_groups")
+}
+
+model OperationLog {
+  id         Int      @id @default(autoincrement())
+  actorId    Int?     @map("actor_id")
+  targetType String   @map("target_type")
+  targetId   Int      @map("target_id")
+  action     String
+  remark     String?  @db.Text
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  actor User? @relation("OperationActor", fields: [actorId], references: [id])
+
+  @@index([actorId])
+  @@index([targetType, targetId])
+  @@map("operation_logs")
+}
