@@ -52,13 +52,14 @@ enum OrderGroupStatus {
 }
 
 model User {
-  id        Int      @id @default(autoincrement())
-  openId    String?  @unique @map("open_id")
-  role      UserRole
-  nickname  String?
-  phone     String?
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id           Int      @id @default(autoincrement())
+  openId       String?  @unique @map("open_id")
+  role         UserRole
+  nickname     String?
+  phone        String?
+  passwordHash String?  @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
 
   listingsAsOwner AccountListing[] @relation("ListingOwner")
   tenantOrders    RentalOrder[]    @relation("OrderTenant")

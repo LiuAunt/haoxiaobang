@@ -1,4 +1,5 @@
 const { PrismaClient, UserRole } = require('@prisma/client')
+const { hashSync } = require('bcryptjs')
 const { existsSync, readFileSync } = require('node:fs')
 const { join } = require('node:path')
 
@@ -13,6 +14,7 @@ if (!process.env.DATABASE_URL && existsSync(envPath)) {
 }
 
 const prisma = new PrismaClient()
+const defaultPassword = hashSync('admin123', 10)
 
 async function main() {
   const owner = await prisma.user.upsert({
@@ -54,7 +56,47 @@ async function main() {
     },
   })
 
-  console.log(JSON.stringify({ ownerId: owner.id, gameId: game.id, tenantId: tenant.id }))
+  const admin = await prisma.user.upsert({
+    where: { openId: 'dev-admin-001' },
+    update: {
+      phone: '13800000001',
+      nickname: '管理员',
+      role: UserRole.Admin,
+      passwordHash: defaultPassword,
+    },
+    create: {
+      openId: 'dev-admin-001',
+      phone: '13800000001',
+      nickname: '管理员',
+      role: UserRole.Admin,
+      passwordHash: defaultPassword,
+    },
+  })
+
+  const staff = await prisma.user.upsert({
+    where: { openId: 'dev-staff-001' },
+    update: {
+      phone: '13800000002',
+      nickname: '客服小王',
+      role: UserRole.Staff,
+      passwordHash: defaultPassword,
+    },
+    create: {
+      openId: 'dev-staff-001',
+      phone: '13800000002',
+      nickname: '客服小王',
+      role: UserRole.Staff,
+      passwordHash: defaultPassword,
+    },
+  })
+
+  console.log(JSON.stringify({
+    ownerId: owner.id,
+    gameId: game.id,
+    tenantId: tenant.id,
+    adminId: admin.id,
+    staffId: staff.id,
+  }))
 }
 
 main()
