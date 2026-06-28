@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
-import type { BindOrderGroupBody, CreateOrderBody, UpdateOrderStatusBody } from './orders.dto';
+import type { BindOrderGroupBody, CancelOrderBody, CreateOrderBody, UpdateOrderStatusBody } from './orders.dto';
 import { OrdersService } from './orders.service';
 
 @Controller('orders')
@@ -33,5 +33,20 @@ export class OrdersController {
   @Patch(':id/status')
   updateStatus(@Param('id', ParseIntPipe) id: number, @Body() body: UpdateOrderStatusBody) {
     return this.ordersService.updateStatus(id, body);
+  }
+
+  @Patch(':id/cancel')
+  cancelOrder(@Param('id', ParseIntPipe) id: number, @Body() body: CancelOrderBody) {
+    return this.ordersService.cancelOrder(id, body);
+  }
+
+  @Patch(':id/freeze')
+  freezeOrder(@Param('id', ParseIntPipe) id: number) {
+    return this.ordersService.freezeOrder(id);
+  }
+
+  @Patch(':id/unfreeze')
+  unfreezeOrder(@Param('id', ParseIntPipe) id: number) {
+    return this.ordersService.unfreezeOrder(id);
   }
 }

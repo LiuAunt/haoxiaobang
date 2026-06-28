@@ -3,6 +3,14 @@
 </template>
 
 <script setup lang="ts">
+import { onLaunch } from '@dcloudio/uni-app'
+import { isLoggedIn } from './stores/auth'
+
+onLaunch(() => {
+  if (isLoggedIn()) {
+    uni.reLaunch({ url: '/pages/index/index' })
+  }
+})
 </script>
 
 <style>

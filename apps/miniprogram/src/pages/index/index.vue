@@ -1,14 +1,19 @@
 <template>
   <view class="page">
     <view class="header">
-      <text class="title">号小帮</text>
-      <text class="subtitle">找号、发号、看订单</text>
+      <view>
+        <text class="title">号小帮</text>
+        <text class="subtitle">找号、发号、看订单</text>
+      </view>
+      <view class="header-right">
+        <text class="user-nickname">{{ auth.profile?.nickname || '未登录' }}</text>
+        <text class="logout-link" @click="handleLogout">退出</text>
+      </view>
     </view>
 
-    <view class="section">
+    <view v-if="auth.profile?.role === 'Tenant' || auth.profile?.role === 'Admin'" class="section">
       <view class="section-head">
-        <text class="section-title">发布账号测试</text>
-        <text class="section-more">待审核</text>
+        <text class="section-title">发布账号</text>
       </view>
 
       <view class="form">
@@ -17,11 +22,11 @@
           <input v-model="form.title" placeholder="例如：暗区突围高价值仓库" />
         </label>
         <label class="field">
-          <text>安卓/苹果</text>
+          <text>平台</text>
           <input v-model="form.platform" placeholder="例如：安卓" />
         </label>
         <label class="field">
-          <text>QQ/微信/PC</text>
+          <text>登录方式</text>
           <input v-model="form.loginMethod" placeholder="例如：微信" />
         </label>
         <label class="field">
@@ -66,12 +71,16 @@
       </view>
 
       <view v-if="myOrders.length" class="account-list">
-        <view class="account-card" v-for="order in myOrders" :key="order.id">
+        <view
+          class="account-card"
+          v-for="order in myOrders"
+          :key="order.id"
+          @click="goDetail(order.id)"
+        >
           <view>
             <text class="account-title">{{ order.orderNo }}</text>
             <text class="account-meta">{{ order.listingTitle }} · {{ orderStatusText[order.status] || order.status }}</text>
             <text class="account-meta" v-if="order.groupName">群名：{{ order.groupName }}</text>
-            <text class="account-meta" v-if="order.joinLink">入群链接：{{ order.joinLink }}</text>
           </view>
           <text class="account-price">租金 {{ order.rentAmount }}</text>
         </view>
@@ -84,6 +93,8 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { api } from '../../api/client'
+import { auth, logout } from '../../stores/auth'
 
 type ListedAccount = {
   id: number
@@ -105,10 +116,7 @@ type MyOrder = {
   joinLink: string | null
 }
 
-const apiBaseUrl = 'http://localhost:3000'
-const devOwnerId = 1
 const devGameId = 1
-const devTenantId = 2
 
 const form = reactive({
   title: '暗区突围测试账号',
@@ -133,69 +141,73 @@ const orderStatusText: Record<string, string> = {
   completed: '已完成',
   aftersale: '售后中',
   cancelled: '已取消',
+  frozen: '已冻结',
 }
 
-function submitListing() {
-  uni.request({
-    url: `${apiBaseUrl}/accounts/listings`,
-    method: 'POST',
-    data: {
-      ownerId: devOwnerId,
+async function submitListing() {
+  if (!auth.profile) return
+  try {
+    await api.post('/accounts/listings', {
+      ownerId: auth.profile.id,
       gameId: devGameId,
       title: form.title,
       platform: form.platform,
       loginMethod: form.loginMethod,
       description: form.description,
-    },
-    success: () => {
-      submitMessage.value = '已提交，等待客服审核'
-    },
-    fail: () => {
-      submitMessage.value = '提交失败，请确认后端服务已启动'
-    },
-  })
+    })
+    submitMessage.value = '已提交，等待客服审核'
+  } catch {
+    submitMessage.value = '提交失败，请确认后端服务已启动'
+  }
 }
 
-function loadListedAccounts() {
-  uni.request({
-    url: `${apiBaseUrl}/accounts/listings?status=listed`,
-    success: (response) => {
-      listedAccounts.value = response.data as ListedAccount[]
-    },
-    fail: () => {
-      orderMessage.value = '账号列表加载失败'
-    },
-  })
+async function loadListedAccounts() {
+  try {
+    const data = await api.get<ListedAccount[]>('/accounts/listings?status=listed')
+    listedAccounts.value = data
+  } catch {
+    orderMessage.value = '账号列表加载失败'
+  }
 }
 
-function loadMyOrders() {
-  uni.request({
-    url: `${apiBaseUrl}/orders?tenantId=${devTenantId}`,
-    success: (response) => {
-      myOrders.value = response.data as MyOrder[]
-    },
-  })
+async function loadMyOrders() {
+  if (!auth.profile) return
+  try {
+    const data = await api.get<MyOrder[]>(`/orders?tenantId=${auth.profile.id}`)
+    myOrders.value = data
+  } catch {
+    // ignore
+  }
 }
 
-function createOrder(account: ListedAccount) {
-  uni.request({
-    url: `${apiBaseUrl}/orders`,
-    method: 'POST',
-    data: {
+async function createOrder(account: ListedAccount) {
+  if (!auth.profile) return
+  try {
+    await api.post('/orders', {
       listingId: account.id,
-      tenantId: devTenantId,
-    },
-    success: () => {
-      orderMessage.value = '已下单，等待客服建群'
-      loadMyOrders()
-    },
-    fail: () => {
-      orderMessage.value = '下单失败，请确认账号已上架'
-    },
-  })
+      tenantId: auth.profile.id,
+    })
+    orderMessage.value = '已下单，等待客服建群'
+    loadMyOrders()
+  } catch {
+    orderMessage.value = '下单失败，请确认账号已上架'
+  }
+}
+
+function goDetail(orderId: number) {
+  uni.navigateTo({ url: `/pages/order-detail/order-detail?id=${orderId}` })
+}
+
+function handleLogout() {
+  logout()
+  uni.reLaunch({ url: '/pages/login/login' })
 }
 
 onMounted(() => {
+  if (!auth.token) {
+    uni.reLaunch({ url: '/pages/login/login' })
+    return
+  }
   loadListedAccounts()
   loadMyOrders()
 })
@@ -210,7 +222,28 @@ onMounted(() => {
 }
 
 .header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
   margin-bottom: 28rpx;
+}
+
+.header-right {
+  text-align: right;
+}
+
+.user-nickname {
+  display: block;
+  font-size: 26rpx;
+  color: #172033;
+  font-weight: 500;
+}
+
+.logout-link {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 22rpx;
+  color: #94a3b8;
 }
 
 .title,

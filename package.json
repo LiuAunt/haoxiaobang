@@ -13,7 +13,7 @@
     "use:cn-mirrors": "scripts\\use-cn-mirrors.cmd",
     "report:env": "scripts\\collect-env-report.cmd",
     "setup:env": "scripts\\setup-local-env.cmd",
-    "dev:api": "npm --workspace apps/api run dev",
+    "dev:api": "npm --workspace apps/api run start:dev",
     "dev:admin": "npm --workspace apps/admin run dev",
     "dev:miniprogram": "npm --workspace apps/miniprogram run dev:mp-weixin"
   },
