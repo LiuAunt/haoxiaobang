@@ -35,7 +35,15 @@
               <button v-if="nextAction(order)" class="primary-button" @click="moveOrder(order)">
                 {{ nextAction(order)?.label }}
               </button>
-              <span v-else class="done-badge">已结束</span>
+              <span v-else-if="terminalStatuses.includes(order.status)" class="done-badge">{{ statusText[order.status] }}</span>
+            </template>
+
+            <template v-if="order.status === 'frozen'">
+              <button class="warning-button" @click="unfreezeOrder(order)">解冻</button>
+            </template>
+            <template v-if="!terminalStatuses.includes(order.status) && order.status !== 'pending_group'">
+              <button class="danger-button" @click="handleCancel(order)">取消</button>
+              <button v-if="order.status !== 'frozen'" class="warning-button" @click="handleFreeze(order)">冻结</button>
             </template>
           </div>
         </div>
@@ -72,7 +80,10 @@ const statusText: Record<string, string> = {
   completed: '已完成',
   aftersale: '售后中',
   cancelled: '已取消',
+  frozen: '已冻结',
 }
+
+const terminalStatuses = ['completed', 'cancelled', 'frozen']
 
 const nextActions: Record<string, { label: string; status: string }> = {
   grouped_pending_confirm: { label: '确认入群', status: 'pending_payment' },
@@ -120,6 +131,22 @@ async function moveOrder(order: OrderItem) {
     status: action.status,
     ownerPayoutAmount: order.status === 'owner_payment_pending' ? Number(order.ownerPayoutAmount) || 0 : undefined,
   })
+  await load()
+}
+
+async function handleCancel(order: OrderItem) {
+  const reason = window.prompt('取消原因（可选）：')
+  await apiClient.patch(`/orders/${order.id}/cancel`, { reason: reason || undefined })
+  await load()
+}
+
+async function handleFreeze(order: OrderItem) {
+  await apiClient.patch(`/orders/${order.id}/freeze`)
+  await load()
+}
+
+async function unfreezeOrder(order: OrderItem) {
+  await apiClient.patch(`/orders/${order.id}/unfreeze`)
   await load()
 }
 
@@ -231,6 +258,28 @@ onMounted(load)
   border-radius: 6px;
   border: none;
   background: #2f6bff;
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.warning-button {
+  padding: 8px 18px;
+  border-radius: 6px;
+  border: none;
+  background: #f59e0b;
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.danger-button {
+  padding: 8px 18px;
+  border-radius: 6px;
+  border: none;
+  background: #ef4444;
   color: #fff;
   font-size: 14px;
   cursor: pointer;

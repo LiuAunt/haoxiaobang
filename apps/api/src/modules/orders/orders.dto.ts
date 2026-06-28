@@ -13,3 +13,7 @@ export type UpdateOrderStatusBody = {
   status: string;
   ownerPayoutAmount?: number;
 };
+
+export type CancelOrderBody = {
+  reason?: string;
+};

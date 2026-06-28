@@ -74,6 +74,7 @@ const statusText: Record<string, string> = {
   completed: '已完成',
   aftersale: '售后中',
   cancelled: '已取消',
+  frozen: '已冻结',
 }
 
 function copyLink(text: string) {

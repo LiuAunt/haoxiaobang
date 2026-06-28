@@ -8,7 +8,12 @@ import {
 import { ModuleReadyStatus, OrderStatus } from '../../common/business-status';
 import { ModuleSummary } from '../../common/module-summary';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { BindOrderGroupBody, CreateOrderBody, UpdateOrderStatusBody } from './orders.dto';
+import {
+  BindOrderGroupBody,
+  CancelOrderBody,
+  CreateOrderBody,
+  UpdateOrderStatusBody,
+} from './orders.dto';
 
 type OrdersSummary = ModuleSummary & {
   pendingGroup: number;
@@ -54,11 +59,18 @@ const apiStatusByPrismaStatus: Record<PrismaOrderStatus, OrderStatus> = {
   [PrismaOrderStatus.Frozen]: OrderStatus.Frozen,
 };
 
+const terminalStatuses = new Set<PrismaOrderStatus>([
+  PrismaOrderStatus.Completed,
+  PrismaOrderStatus.Cancelled,
+  PrismaOrderStatus.Frozen,
+]);
+
 const nextStatusesByStatus: Partial<Record<PrismaOrderStatus, PrismaOrderStatus[]>> = {
+  [PrismaOrderStatus.PendingGroup]: [PrismaOrderStatus.Cancelled],
   [PrismaOrderStatus.GroupedPendingConfirm]: [PrismaOrderStatus.PendingPayment, PrismaOrderStatus.Cancelled],
   [PrismaOrderStatus.PendingPayment]: [PrismaOrderStatus.PaidPendingDelivery, PrismaOrderStatus.Cancelled],
   [PrismaOrderStatus.PaidPendingDelivery]: [PrismaOrderStatus.Renting, PrismaOrderStatus.Aftersale],
-  [PrismaOrderStatus.Renting]: [PrismaOrderStatus.DepositPending, PrismaOrderStatus.Aftersale],
+  [PrismaOrderStatus.Renting]: [PrismaOrderStatus.DepositPending, PrismaOrderStatus.Aftersale, PrismaOrderStatus.Cancelled],
   [PrismaOrderStatus.DepositPending]: [PrismaOrderStatus.OwnerPaymentPending, PrismaOrderStatus.Aftersale],
   [PrismaOrderStatus.OwnerPaymentPending]: [PrismaOrderStatus.Completed, PrismaOrderStatus.Aftersale],
 };
@@ -208,7 +220,92 @@ export class OrdersService {
         status: nextStatus,
         ownerPayoutAmount: body.ownerPayoutAmount,
         completedAt: nextStatus === PrismaOrderStatus.Completed ? new Date() : undefined,
+        endsAt: nextStatus === PrismaOrderStatus.Cancelled ? new Date() : undefined,
       },
+      include: {
+        listing: true,
+        group: true,
+      },
+    });
+
+    return this.toResponse(updatedOrder);
+  }
+
+  async cancelOrder(id: number, body: CancelOrderBody) {
+    const order = await this.prisma.rentalOrder.findUnique({ where: { id } });
+
+    if (!order) {
+      throw new BadRequestException('order not found');
+    }
+
+    if (terminalStatuses.has(order.status)) {
+      throw new BadRequestException('订单已结束，无法取消');
+    }
+
+    const updatedOrder = await this.prisma.rentalOrder.update({
+      where: { id },
+      data: {
+        status: PrismaOrderStatus.Cancelled,
+        endsAt: new Date(),
+      },
+      include: {
+        listing: true,
+        group: true,
+      },
+    });
+
+    if (body.reason) {
+      await this.prisma.operationLog.create({
+        data: {
+          actorId: order.staffId,
+          targetType: 'rental_order',
+          targetId: id,
+          action: 'cancel',
+          remark: body.reason,
+        },
+      });
+    }
+
+    return this.toResponse(updatedOrder);
+  }
+
+  async freezeOrder(id: number) {
+    const order = await this.prisma.rentalOrder.findUnique({ where: { id } });
+
+    if (!order) {
+      throw new BadRequestException('order not found');
+    }
+
+    if (terminalStatuses.has(order.status)) {
+      throw new BadRequestException('订单已结束，无法冻结');
+    }
+
+    const updatedOrder = await this.prisma.rentalOrder.update({
+      where: { id },
+      data: { status: PrismaOrderStatus.Frozen },
+      include: {
+        listing: true,
+        group: true,
+      },
+    });
+
+    return this.toResponse(updatedOrder);
+  }
+
+  async unfreezeOrder(id: number) {
+    const order = await this.prisma.rentalOrder.findUnique({ where: { id } });
+
+    if (!order) {
+      throw new BadRequestException('order not found');
+    }
+
+    if (order.status !== PrismaOrderStatus.Frozen) {
+      throw new BadRequestException('订单未冻结');
+    }
+
+    const updatedOrder = await this.prisma.rentalOrder.update({
+      where: { id },
+      data: { status: PrismaOrderStatus.PendingGroup },
       include: {
         listing: true,
         group: true,
