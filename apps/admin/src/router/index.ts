@@ -12,9 +12,31 @@ const router = createRouter({
     },
     {
       path: '/',
-      name: 'dashboard',
-      component: () => import('../views/DashboardView.vue'),
+      component: () => import('../layouts/AdminLayout.vue'),
       meta: { requiresAuth: true },
+      redirect: '/dashboard',
+      children: [
+        {
+          path: 'dashboard',
+          name: 'dashboard',
+          component: () => import('../views/DashboardView.vue'),
+        },
+        {
+          path: 'accounts',
+          name: 'accounts',
+          component: () => import('../views/AccountReviewView.vue'),
+        },
+        {
+          path: 'orders',
+          name: 'orders',
+          component: () => import('../views/OrderManagementView.vue'),
+        },
+        {
+          path: 'groups',
+          name: 'groups',
+          component: () => import('../views/GroupBindingView.vue'),
+        },
+      ],
     },
     {
       path: '/:pathMatch(.*)*',
