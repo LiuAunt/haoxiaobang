@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common'
 import type { Request } from 'express'
-import type { LoginBody } from './auth.dto'
+import type { LoginBody, WechatLoginBody } from './auth.dto'
 import { AuthService } from './auth.service'
 import { JwtAuthGuard } from './jwt-auth.guard'
 
@@ -11,6 +11,11 @@ export class AuthController {
   @Post('login')
   login(@Body() body: LoginBody) {
     return this.authService.login(body)
+  }
+
+  @Post('wechat/login')
+  wechatLogin(@Body() body: WechatLoginBody) {
+    return this.authService.wechatLogin(body)
   }
 
   @UseGuards(JwtAuthGuard)
